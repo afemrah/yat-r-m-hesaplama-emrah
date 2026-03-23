@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Yatırım Hesaplayıcı — Taş Prodüksiyon</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a1628;color:#e8edf2;font-family:'Inter',sans-serif}
+input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#C9A84C;border:2px solid #0a1628;box-shadow:0 0 12px rgba(201,168,76,.5);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#C9A84C;border:2px solid #0a1628;cursor:pointer}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#0a1628}
+::-webkit-scrollbar-thumb{background:#C9A84C44;border-radius:2px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef}=React;
+const HISSE=1500000,ORAN=1/3,K1=10000,A2=0.4,A3=0.4;
+
+function fTL(n){return new Intl.NumberFormat('tr-TR',{maximumFractionDigits:0}).format(Math.round(n))+' TL'}
+function fPct(n){return(n*100).toFixed(1).replace('.',',')+"%"}
+
+function hesapla(ev){
+  const hisse=ev*ORAN,artis=hisse-HISSE,artisP=artis/HISSE;
+  const k1=K1,k2=K1*(1+A2),k3=k2*(1+A3);
+  const topKira=k1*12+k2*12+k3*12;
+  const topGet=artis+topKira,topGetP=topGet/HISSE;
+  const cagr=Math.pow(1+topGetP,1/3)-1;
+  const tablo=[];let kum=0;
+  for(let ay=1;ay<=36;ay++){
+    const k=ay<=12?k1:ay<=24?k2:k3;
+    kum+=k;tablo.push({ay,kira:k,kum});
+  }
+  return{ev,hisse,artis,artisP,k1,k2,k3,topKira,topGet,topGetP,cagr,tablo};
+}
+
+function AnimNum({value,fmt,dur=700}){
+  const[disp,setDisp]=useState(0);
+  const st=useRef(0),stT=useRef(null),raf=useRef(null);
+  useEffect(()=>{
+    st.current=disp;stT.current=null;
+    if(raf.current)cancelAnimationFrame(raf.current);
+    const go=ts=>{
+      if(!stT.current)stT.current=ts;
+      const p=Math.min((ts-stT.current)/dur,1);
+      setDisp(st.current+(value-st.current)*(1-Math.pow(1-p,3)));
+      if(p<1)raf.current=requestAnimationFrame(go);
+    };
+    raf.current=requestAnimationFrame(go);
+    return()=>raf.current&&cancelAnimationFrame(raf.current);
+  },[value]);
+  return React.createElement('span',null,fmt(disp));
+}
+
+function Gauge({pct,label,color,size=105}){
+  const r=46,circ=2*Math.PI*r,dash=(Math.min(pct,5)/5)*circ;
+  return(
+    <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:5}}>
+      <svg width={size} height={size} viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r={r} fill="none" stroke="#1e2d3d" strokeWidth="8"/>
+        <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="8"
+          strokeDasharray={`${dash} ${circ}`} strokeLinecap="round"
+          transform="rotate(-90 50 50)"
+          style={{transition:'stroke-dasharray 0.8s cubic-bezier(0.4,0,0.2,1)'}}/>
+        <text x="50" y="46" textAnchor="middle" fill={color} fontSize="14" fontWeight="700" fontFamily="DM Serif Display,serif">
+          {(pct*100).toFixed(0)}%
+        </text>
+        <text x="50" y="60" textAnchor="middle" fill="#8899aa" fontSize="8">getiri</text>
+      </svg>
+      <span style={{fontSize:10,color:'#8899aa',textAlign:'center',maxWidth:size,lineHeight:1.3}}>{label}</span>
+    </div>
+  );
+}
+
+function App(){
+  const[ev,setEv]=useState(11000000);
+  const[tab,setTab]=useState('ozet');
+  const r=hesapla(ev);
+  const sliderPct=((ev-4500000)/(25000000-4500000))*100;
+
+  return(
+    <div style={{minHeight:'100vh',background:'linear-gradient(135deg,#0a1628 0%,#0d1f35 50%,#0a1628 100%)',paddingBottom:60}}>
+
+      {/* HEADER */}
+      <div style={{padding:'32px 18px 18px',textAlign:'center',borderBottom:'1px solid #C9A84C22'}}>
+        <div style={{fontSize:10,letterSpacing:4,color:'#C9A84C',marginBottom:7,textTransform:'uppercase'}}>Taş Prodüksiyon A.Ş.</div>
+        <h1 style={{fontFamily:"'DM Serif Display',serif",fontSize:'clamp(20px,5.5vw,36px)',color:'#fff',lineHeight:1.2,marginBottom:5}}>
+          Yatırım Getiri Hesaplayıcı
+        </h1>
+        <p style={{color:'#6b8099',fontSize:12}}>Bağlıca · 1/3 Hisse · 36 Ay</p>
+      </div>
+
+      <div style={{maxWidth:620,margin:'0 auto',padding:'0 13px'}}>
+
+        {/* SLIDER KARTI */}
+        <div style={{margin:'20px 0 14px',background:'linear-gradient(135deg,#111f30,#0f1c2e)',border:'1px solid #C9A84C33',borderRadius:16,padding:'18px 18px 22px'}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-end',marginBottom:16}}>
+            <div>
+              <div style={{fontSize:10,color:'#6b8099',letterSpacing:2,textTransform:'uppercase',marginBottom:4}}>Daire Piyasa Değeri</div>
+              <div style={{fontFamily:"'DM Serif Display',serif",fontSize:28,color:'#C9A84C'}}><AnimNum value={ev} fmt={fTL}/></div>
+            </div>
+            <div style={{textAlign:'right'}}>
+              <div style={{fontSize:10,color:'#6b8099',marginBottom:3}}>Başlangıç yatırımı</div>
+              <div style={{fontSize:16,color:'#fff',fontWeight:600}}>1.500.000 TL</div>
+            </div>
+          </div>
+          <input type="range" min={4500000} max={25000000} step={500000} value={ev}
+            onChange={e=>setEv(Number(e.target.value))}
+            style={{background:`linear-gradient(to right,#C9A84C ${sliderPct}%,#1e2d3d ${sliderPct}%)`}}/>
+          <div style={{display:'flex',justifyContent:'space-between',marginTop:6}}>
+            <span style={{fontSize:9,color:'#3d5166'}}>4,5M TL</span>
+            <span style={{fontSize:9,color:'#3d5166'}}>25M TL</span>
+          </div>
+        </div>
+
+        {/* TAB BAR */}
+        <div style={{display:'flex',gap:4,marginBottom:12,background:'#0a1525',borderRadius:11,padding:4,border:'1px solid #1e2d3d'}}>
+          {[['ozet','Özet'],['kira','Kira Planı'],['tablo','Aylık Tablo']].map(([id,lb])=>(
+            <button key={id} onClick={()=>setTab(id)} style={{
+              flex:1,padding:'9px 0',borderRadius:7,border:'none',
+              background:tab===id?'linear-gradient(135deg,#1A2E4A,#1e3a5f)':'transparent',
+              color:tab===id?'#C9A84C':'#4a6080',fontWeight:tab===id?600:400,
+              fontSize:12,cursor:'pointer',fontFamily:"'Inter',sans-serif",transition:'all 0.2s'
+            }}>{lb}</button>
+          ))}
+        </div>
+
+        {/* ÖZET */}
+        {tab==='ozet'&&(
+          <div>
+            <div style={{background:'linear-gradient(135deg,#111f30,#0f1c2e)',border:'1px solid #1e2d3d',borderRadius:16,padding:'18px 10px',display:'flex',justifyContent:'space-around',flexWrap:'wrap',gap:10,marginBottom:12}}>
+              <Gauge pct={r.artisP} label="Sermaye değer artışı" color="#C9A84C"/>
+              <Gauge pct={r.topKira/HISSE} label="Toplam kira getirisi" color="#4eb8a0"/>
+              <Gauge pct={r.topGetP} label="36 ay toplam getiri" color="#7b9fe0"/>
+            </div>
+
+            {[
+              {t:'Hisse Değeri (36. Ay)',v:r.hisse,a:`Dairenin 1/3'ü · ${fTL(ev)} piyasa değeri`,c:'#C9A84C',ic:'🏠'},
+              {t:'Sermaye Değer Artışı',v:r.artis,a:`${fPct(r.artisP)} artış · Başlangıç: 1.500.000 TL`,c:r.artis>=0?'#4eb8a0':'#e05c5c',ic:'📈'},
+              {t:'36 Ay Toplam Kira',v:r.topKira,a:`Y1: ${fTL(r.k1)}/ay · Y2: ${fTL(r.k2)}/ay · Y3: ${fTL(r.k3)}/ay`,c:'#7b9fe0',ic:'💳'},
+            ].map((m,i)=>(
+              <div key={i} style={{background:'linear-gradient(135deg,#111f30,#0f1c2e)',border:`1px solid ${m.c}33`,borderLeft:`3px solid ${m.c}`,borderRadius:11,padding:'14px 16px',marginBottom:8,display:'flex',alignItems:'center',gap:13}}>
+                <div style={{fontSize:24}}>{m.ic}</div>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:9,color:'#6b8099',letterSpacing:1,textTransform:'uppercase',marginBottom:3}}>{m.t}</div>
+                  <div style={{fontFamily:"'DM Serif Display',serif",fontSize:20,color:m.c}}><AnimNum value={m.v} fmt={fTL}/></div>
+                  <div style={{fontSize:9,color:'#4a6080',marginTop:2}}>{m.a}</div>
+                </div>
+              </div>
+            ))}
+
+            <div style={{background:'linear-gradient(135deg,#1a3020,#152a1e)',border:'1px solid #4eb8a033',borderRadius:14,padding:'18px 16px',marginBottom:8}}>
+              <div style={{fontSize:9,color:'#4eb8a0',letterSpacing:2,textTransform:'uppercase',marginBottom:6}}>📊 Toplam Yatırım Getirisi</div>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-end',flexWrap:'wrap',gap:8}}>
+                <div>
+                  <div style={{fontFamily:"'DM Serif Display',serif",fontSize:30,color:'#fff'}}><AnimNum value={r.topGet} fmt={fTL}/></div>
+                  <div style={{fontSize:11,color:'#4a6080',marginTop:2}}>Kira + Değer artışı (36 ay)</div>
+                </div>
+                <div style={{textAlign:'right'}}>
+                  <div style={{fontSize:9,color:'#6b8099',marginBottom:2}}>Toplam ROI</div>
+                  <div style={{fontFamily:"'DM Serif Display',serif",fontSize:24,color:'#4eb8a0'}}><AnimNum value={r.topGetP} fmt={fPct}/></div>
+                  <div style={{fontSize:9,color:'#6b8099',marginTop:2}}>Yıllık bileşik: <AnimNum value={r.cagr} fmt={fPct}/></div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{background:'#0a1525',border:'1px solid #1e2d3d',borderRadius:11,overflow:'hidden',marginBottom:8}}>
+              {[['Başlangıç Yatırımı',fTL(HISSE),'#e8edf2'],['36. Ay Hisse Değeri',fTL(r.hisse),'#C9A84C'],['Toplam Kira Geliri',fTL(r.topKira),'#7b9fe0'],['TOPLAM ELİMDEKİ DEĞER',fTL(r.hisse+r.topKira),'#4eb8a0'],['Net Kazanç',fTL(r.topGet),'#4eb8a0']].map(([k,v,c],i)=>(
+                <div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 15px',borderBottom:i<4?'1px solid #1e2d3d':'none',background:i===4?'linear-gradient(90deg,#0f2a1a,#0a1f15)':'transparent'}}>
+                  <span style={{fontSize:11,color:'#6b8099'}}>{k}</span>
+                  <span style={{fontSize:i===4?14:12,fontWeight:i===4?700:400,color:c}}>{v}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{background:'#0f1a0f',border:'1px solid #2a4a2a',borderRadius:9,padding:'11px 14px',fontSize:9,color:'#4a6a4a',lineHeight:1.7,textAlign:'center'}}>
+              ⚠ Bu hesaplayıcı bilgilendirme amaçlıdır. Tapu değeri piyasa koşullarına göre değişebilir. Yatırımlar risk içerir.
+            </div>
+          </div>
+        )}
+
+        {/* KİRA PLANI */}
+        {tab==='kira'&&(
+          <div>
+            {[{yil:'Yıl 1',ay:'Ay 1–12',kira:r.k1,renk:'#7b9fe0',pct:0},{yil:'Yıl 2',ay:'Ay 13–24',kira:r.k2,renk:'#C9A84C',pct:A2},{yil:'Yıl 3',ay:'Ay 25–36',kira:r.k3,renk:'#4eb8a0',pct:A3}].map((y,i)=>(
+              <div key={i} style={{background:'linear-gradient(135deg,#111f30,#0f1c2e)',border:`1px solid ${y.renk}33`,borderRadius:13,padding:'16px',marginBottom:10}}>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12}}>
+                  <div>
+                    <div style={{fontFamily:"'DM Serif Display',serif",fontSize:19,color:y.renk}}>{y.yil}</div>
+                    <div style={{fontSize:11,color:'#4a6080'}}>{y.ay}</div>
+                  </div>
+                  {i>0&&<div style={{background:`${y.renk}22`,border:`1px solid ${y.renk}44`,borderRadius:20,padding:'3px 10px',fontSize:11,color:y.renk,fontWeight:600}}>+{(y.pct*100).toFixed(0)}% artış</div>}
+                </div>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:8}}>
+                  {[['Aylık Kira',fTL(y.kira)],['Yıllık Toplam',fTL(y.kira*12)],['Kişi Başı/Ay',fTL(y.kira)]].map(([lb,vl],j)=>(
+                    <div key={j} style={{background:'#0a1525',borderRadius:7,padding:'10px 7px',textAlign:'center'}}>
+                      <div style={{fontSize:9,color:'#4a6080',marginBottom:4}}>{lb}</div>
+                      <div style={{fontSize:12,color:y.renk,fontWeight:600}}>{vl}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div style={{background:'linear-gradient(135deg,#1a1030,#130d28)',border:'1px solid #7b9fe044',borderRadius:13,padding:'16px'}}>
+              <div style={{fontSize:9,color:'#7b9fe0',letterSpacing:2,textTransform:'uppercase',marginBottom:9}}>36 Ay Toplam Kira Geliri</div>
+              <div style={{fontFamily:"'DM Serif Display',serif",fontSize:30,color:'#fff',marginBottom:4}}><AnimNum value={r.topKira} fmt={fTL}/></div>
+              <div style={{fontSize:11,color:'#4a6080'}}>Kira Getiri Oranı: <span style={{color:'#7b9fe0',fontWeight:600}}>{fPct(r.topKira/HISSE)}</span> (36 ay)</div>
+            </div>
+          </div>
+        )}
+
+        {/* AYLIK TABLO */}
+        {tab==='tablo'&&(
+          <div>
+            <div style={{background:'#0a1525',border:'1px solid #1e2d3d',borderRadius:11,overflow:'hidden'}}>
+              <div style={{display:'grid',gridTemplateColumns:'46px 1fr 1fr 1fr',background:'#1A2E4A',padding:'10px 12px',borderBottom:'1px solid #C9A84C44'}}>
+                {['Ay','Kira/Ay','Yıl','Kümülatif'].map((h,i)=>(
+                  <div key={i} style={{fontSize:9,color:'#C9A84C',letterSpacing:1,textTransform:'uppercase',textAlign:i>0?'right':'left'}}>{h}</div>
+                ))}
+              </div>
+              <div style={{maxHeight:340,overflowY:'auto'}}>
+                {r.tablo.map(row=>{
+                  const y=row.ay<=12?1:row.ay<=24?2:3;
+                  const rc=y===1?'#7b9fe0':y===2?'#C9A84C':'#4eb8a0';
+                  const ys=row.ay%12===0;
+                  return(
+                    <div key={row.ay} style={{display:'grid',gridTemplateColumns:'46px 1fr 1fr 1fr',padding:'8px 12px',borderBottom:'1px solid #1e2d3d',background:ys?`${rc}11`:'transparent'}}>
+                      <div style={{fontSize:11,color:ys?rc:'#4a6080',fontWeight:ys?700:400}}>{row.ay<10?'0'+row.ay:row.ay}{ys?' ✓':''}</div>
+                      <div style={{fontSize:11,color:rc,textAlign:'right',fontWeight:ys?700:400}}>{new Intl.NumberFormat('tr-TR').format(row.kira)} TL</div>
+                      <div style={{fontSize:11,color:'#3d5166',textAlign:'right'}}>Yıl {y}</div>
+                      <div style={{fontSize:11,color:ys?'#fff':'#6b8099',textAlign:'right',fontWeight:ys?700:400}}>{new Intl.NumberFormat('tr-TR').format(Math.round(row.kum))} TL</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div style={{fontSize:10,color:'#3d5166',textAlign:'center',marginTop:8}}>✓ işareti yıl sonu toplamını göstermektedir</div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
